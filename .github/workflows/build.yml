@@ -1,33 +1,44 @@
-name: Build APK
+name: Build Halo
+
 on:
   push:
-    branches: [main]
+    branches: [main, master]
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip uploaded project
-        run: |
-          if [ -f Halo.zip ]; then
-            unzip -o Halo.zip
-            rm Halo.zip
-          fi
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
+
       - name: Build release APK
         run: |
-          if [ -f Halo/settings.gradle.kts ]; then
-            cd Halo
+          if [ -f "settings.gradle.kts" ] || [ -f "settings.gradle" ]; then
+            PROJECT_DIR="."
+          elif [ -f "Halo/settings.gradle.kts" ] || [ -f "Halo/settings.gradle" ]; then
+            PROJECT_DIR="Halo"
+          else
+            FOUND=$(find . -maxdepth 3 \( -name "settings.gradle.kts" -o -name "settings.gradle" \) | head -n 1)
+            if [ -z "$FOUND" ]; then
+              echo "Error: Could not find settings.gradle.kts or settings.gradle in repository."
+              exit 1
+            fi
+            PROJECT_DIR=$(dirname "$FOUND")
           fi
+          echo "Building Gradle project in: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
           gradle :app:assembleRelease --no-daemon --stacktrace
+
       - uses: actions/upload-artifact@v4
         with:
-          name: Halo-release-apk
+          name: Halo-apk
           path: "**/app/build/outputs/apk/release/*.apk"
